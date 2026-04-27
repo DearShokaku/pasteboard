@@ -1,0 +1,25 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Pasteboard",
+  "outputfilename": "pasteboard",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Pasteboard Team",
+    "email": "team@pasteboard.local"
+  },
+  "obfuscated": false,
+  "nsis": {
+    "installer": true,
+    "installerIcon": "build/appicon.ico",
+    "language": "SimpChinese",
+    "language": "2052",
+    "wizardImage": "build/installer.bmp",
+    "wizardImageSide": "build/installerSide.bmp",
+    "multiUserInstaller": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  }
+}
