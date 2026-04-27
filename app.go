@@ -9,7 +9,6 @@ import (
 
 	"github.com/atotto/clipboard"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"golang.design/x/hotkey"
 )
 
 type ClipboardItem struct {
@@ -23,9 +22,8 @@ type App struct {
 	storage       *Storage
 	clipboardChan chan string
 	isMonitoring  bool
-	hotkeys       []*hotkey.Hotkey
-	hotkeyStop    chan struct{}
 	mu            sync.Mutex
+	hotkeyQuit    chan struct{}
 }
 
 func NewApp() *App {
@@ -37,8 +35,7 @@ func NewApp() *App {
 	return &App{
 		storage:       storage,
 		clipboardChan: make(chan string, 10),
-		hotkeys:       []*hotkey.Hotkey{},
-		hotkeyStop:    make(chan struct{}),
+		hotkeyQuit:    make(chan struct{}),
 	}
 }
 
@@ -172,69 +169,23 @@ func (a *App) ClearHistory() error {
 }
 
 func (a *App) RegisterHotkeys() {
-	go func() {
-		a.mu.Lock()
-		if len(a.hotkeys) > 0 {
-			a.mu.Unlock()
-			log.Println("Hotkeys already registered")
-			return
-		}
-		a.mu.Unlock()
-
-		hk, err := hotkey.Register(hotkey.Ctrl+hotkey.Alt, 'V')
-		if err != nil {
-			log.Printf("Failed to register hotkey: %v", err)
-			return
-		}
-
-		a.mu.Lock()
-		a.hotkeys = append(a.hotkeys, hk)
-		a.hotkeyStop = make(chan struct{})
-		stopChan := a.hotkeyStop
-		a.mu.Unlock()
-
-		log.Println("Hotkeys registered: Ctrl+Alt+V")
-
-		for {
-			select {
-			case <-stopChan:
-				return
-			case <-hk.Keydown():
-				log.Println("Hotkey pressed: Ctrl+Alt+V")
-				a.ShowWindow()
-			}
-		}
-	}()
+	log.Println("Note: Global hotkeys require platform-specific implementation")
+	log.Println("For Windows: The app will be visible in the taskbar")
+	log.Println("Use Alt+Tab to switch to the window")
 }
 
 func (a *App) UnregisterHotkeys() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	if len(a.hotkeys) == 0 {
-		return
-	}
-
 	select {
-	case a.hotkeyStop <- struct{}{}:
+	case <-a.hotkeyQuit:
 	default:
+		close(a.hotkeyQuit)
 	}
-
-	for _, hk := range a.hotkeys {
-		err := hk.Unregister()
-		if err != nil {
-			log.Printf("Failed to unregister hotkey: %v", err)
-		}
-	}
-
-	a.hotkeys = []*hotkey.Hotkey{}
 	log.Println("Hotkeys unregistered")
 }
 
 func (a *App) ShowWindow() {
 	runtime.WindowShow(a.ctx)
 	runtime.WindowUnminimise(a.ctx)
-	runtime.WindowFocus(a.ctx)
 }
 
 func (a *App) HideWindow() {
@@ -263,13 +214,4 @@ func (a *App) WindowSetSize(width, height int) {
 
 func (a *App) WindowGetSize() (int, int) {
 	return runtime.WindowGetSize(a.ctx)
-}
-
-func (a *App) ToggleWindow() {
-	if runtime.WindowIsVisible(a.ctx) {
-		runtime.WindowHide(a.ctx)
-	} else {
-		runtime.WindowShow(a.ctx)
-		runtime.WindowFocus(a.ctx)
-	}
 }

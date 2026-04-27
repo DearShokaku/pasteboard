@@ -19,9 +19,6 @@ var assets embed.FS
 func main() {
 	app := NewApp()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 
@@ -29,7 +26,6 @@ func main() {
 		<-sigChan
 		log.Println("Shutting down...")
 		app.Shutdown()
-		cancel()
 		os.Exit(0)
 	}()
 
@@ -41,10 +37,8 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 255},
-		OnStartup: func(appCtx context.Context) {
-			app.startup(appCtx)
-		},
-		OnShutdown: func(appCtx context.Context) {
+		OnStartup:        app.startup,
+		OnShutdown: func(ctx context.Context) {
 			app.Shutdown()
 		},
 		Bind: []interface{}{
