@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/atotto/clipboard"
-	"github.com/robotn/gohook"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"golang.design/x/hotkey"
 )
 
 type ClipboardItem struct {
@@ -23,6 +23,8 @@ type App struct {
 	storage       *Storage
 	clipboardChan chan string
 	isMonitoring  bool
+	hotkeys       []*hotkey.Hotkey
+	hotkeyStop    chan struct{}
 	mu            sync.Mutex
 }
 
@@ -35,6 +37,8 @@ func NewApp() *App {
 	return &App{
 		storage:       storage,
 		clipboardChan: make(chan string, 10),
+		hotkeys:       []*hotkey.Hotkey{},
+		hotkeyStop:    make(chan struct{}),
 	}
 }
 
@@ -169,18 +173,61 @@ func (a *App) ClearHistory() error {
 
 func (a *App) RegisterHotkeys() {
 	go func() {
-		hook.Register(hook.KeyDown, []string{"ctrl", "alt", "v"}, func(e hook.Event) {
-			a.ShowWindow()
-		})
+		a.mu.Lock()
+		if len(a.hotkeys) > 0 {
+			a.mu.Unlock()
+			log.Println("Hotkeys already registered")
+			return
+		}
+		a.mu.Unlock()
 
-		s := hook.Start()
-		<-hook.Process(s)
+		hk, err := hotkey.Register(hotkey.Ctrl+hotkey.Alt, 'V')
+		if err != nil {
+			log.Printf("Failed to register hotkey: %v", err)
+			return
+		}
+
+		a.mu.Lock()
+		a.hotkeys = append(a.hotkeys, hk)
+		a.hotkeyStop = make(chan struct{})
+		stopChan := a.hotkeyStop
+		a.mu.Unlock()
+
+		log.Println("Hotkeys registered: Ctrl+Alt+V")
+
+		for {
+			select {
+			case <-stopChan:
+				return
+			case <-hk.Keydown():
+				log.Println("Hotkey pressed: Ctrl+Alt+V")
+				a.ShowWindow()
+			}
+		}
 	}()
-	log.Println("Hotkeys registered: Ctrl+Alt+V")
 }
 
 func (a *App) UnregisterHotkeys() {
-	hook.End()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if len(a.hotkeys) == 0 {
+		return
+	}
+
+	select {
+	case a.hotkeyStop <- struct{}{}:
+	default:
+	}
+
+	for _, hk := range a.hotkeys {
+		err := hk.Unregister()
+		if err != nil {
+			log.Printf("Failed to unregister hotkey: %v", err)
+		}
+	}
+
+	a.hotkeys = []*hotkey.Hotkey{}
 	log.Println("Hotkeys unregistered")
 }
 

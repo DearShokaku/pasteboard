@@ -151,10 +151,10 @@ pasteboard/
 编辑 `app.go` 文件中的快捷键注册部分：
 
 ```go
-hook.Register(hook.KeyDown, []string{"ctrl", "alt", "v"}, func(e hook.Event) {
-    a.ShowWindow()
-})
+hk, err := hotkey.Register(hotkey.Ctrl+hotkey.Alt, 'V')
 ```
+
+支持的修饰键：`hotkey.Ctrl`, `hotkey.Alt`, `hotkey.Shift`, `hotkey.Win`
 
 ### 修改最大历史记录数
 
